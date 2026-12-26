@@ -1,0 +1,67 @@
+name: Build
+
+# Compiles example.yaml against this commit's component (not the published one),
+# so a change that breaks the build is caught before anyone pulls it.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 3 * * 3"  # weekly, to catch ESPHome releases
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    # Code style: ESPHome's (Google-based) C++ style via its .clang-format, and ruff for the Python.
+    # On failure the log shows the exact change the formatter wants.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Install the formatters (the versions ESPHome uses)
+        run: pip install "clang-format==13.0.1" "ruff==0.16.10"
+      - name: C++ format (clang-format)
+        run: |
+          status=0
+          for f in components/skyrc_nc2500_wired/*.cpp components/skyrc_nc2500_wired/*.h; do
+            clang-format --style=file "$f" | diff -u "$f" - || status=1
+          done
+          exit $status
+      - name: Python lint (ruff check)
+        if: ${{ !cancelled() }}
+        run: ruff check --output-format=github components
+      - name: Python format (ruff format)
+        if: ${{ !cancelled() }}
+        run: ruff format --diff components
+
+  compile:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        esphome:
+          - "esphome==2026.10.1"  # known good
+          - "esphome"  # the newest release
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Install ESPHome
+        run: pip install "${{ matrix.esphome }}"
+      - name: Point the example at this checkout and add dummy secrets
+        run: |
+          sed 's#- source: github://scottbambrick/esphome-skyrc-nc2500-wired#- source: { type: local, path: components }#' \
+            example.yaml > ci.yaml
+          grep -q "type: local" ci.yaml
+          printf 'api_key: "%s"\nwifi_ssid: "ci"\nwifi_password: "ci-password"\n' \
+            "$(openssl rand -base64 32)" > secrets.yaml
+      - name: Validate
+        run: esphome config ci.yaml > validated.txt || { cat validated.txt; exit 1; }
+      - name: Compile
+        run: esphome compile ci.yaml

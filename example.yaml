@@ -1,0 +1,439 @@
+# Office Battery Charger - an ESP32-S3 inside the SkyRC NC2500, wired to its processor (README.md).
+# The charger's own Bluetooth board must be unplugged, so its phone app no longer works.
+#
+#   GPIO1 <- J4 square hole = TXD (charger -> ESP32)
+#   GPIO2 -> J4 next hole   = RXD (ESP32 -> charger), through 330 ohm
+#   GND   <- J4 far-end hole = G
+#   5V    <- RT5, leg nearest the board edge
+#
+# Never connect USB while the 5V wire is on the charger: there is no diode between the two supplies.
+
+esphome:
+  name: office-battery-charger
+  friendly_name: Office Battery Charger
+
+esp32:
+  board: esp32-s3-devkitc-1
+  variant: esp32s3
+  flash_size: 4MB
+  framework:
+    type: esp-idf
+
+logger:
+
+api:
+  encryption:
+    key: !secret api_key
+
+ota:
+  - platform: esphome
+    encryption: # reuses the API encryption key above
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  min_auth_mode: WPA2
+
+external_components:
+  - source: github://scottbambrick/esphome-skyrc-nc2500-wired
+    components: [skyrc_nc2500_wired]
+
+uart:
+  id: charger_line
+  rx_pin: GPIO1
+  tx_pin: { number: GPIO2, mode: { output: true, open_drain: true } }
+  baud_rate: 38400
+
+skyrc_nc2500_wired:
+  id: charger
+  uart_id: charger_line
+  poll_interval: 15s
+  log_frames: false        # set true to see every message while debugging
+  connected:
+    name: "Connected"
+  # The charger's own system settings, as last set in its phone app. Read-only.
+  settings:
+    delta_v:
+      name: "Full Charge Voltage Drop"
+    discharge_cutoff:
+      name: "Discharge Cut-off Voltage"
+    temperature_limit:
+      name: "Temperature Limit"
+    charge_cutoff:
+      name: "Charge Cut-off Voltage"
+    trickle_current:
+      name: "Trickle Charge Current"
+  slots:
+    - voltage:
+        name: "Slot 1 Voltage"
+      current:
+        name: "Slot 1 Current"
+      capacity:
+        name: "Slot 1 Capacity"
+      temperature:
+        name: "Slot 1 Temperature"
+      run_time:
+        name: "Slot 1 Run Time"
+      resistance:
+        name: "Slot 1 Resistance"
+      cycles:
+        name: "Slot 1 Cycles"
+      mode:
+        name: "Slot 1 Mode"
+      state:
+        name: "Slot 1 State"
+      summary:
+        name: "Slot 1 Summary"
+      present:
+        name: "Slot 1 Battery"
+    - voltage:
+        name: "Slot 2 Voltage"
+      current:
+        name: "Slot 2 Current"
+      capacity:
+        name: "Slot 2 Capacity"
+      temperature:
+        name: "Slot 2 Temperature"
+      run_time:
+        name: "Slot 2 Run Time"
+      resistance:
+        name: "Slot 2 Resistance"
+      cycles:
+        name: "Slot 2 Cycles"
+      mode:
+        name: "Slot 2 Mode"
+      state:
+        name: "Slot 2 State"
+      summary:
+        name: "Slot 2 Summary"
+      present:
+        name: "Slot 2 Battery"
+    - voltage:
+        name: "Slot 3 Voltage"
+      current:
+        name: "Slot 3 Current"
+      capacity:
+        name: "Slot 3 Capacity"
+      temperature:
+        name: "Slot 3 Temperature"
+      run_time:
+        name: "Slot 3 Run Time"
+      resistance:
+        name: "Slot 3 Resistance"
+      cycles:
+        name: "Slot 3 Cycles"
+      mode:
+        name: "Slot 3 Mode"
+      state:
+        name: "Slot 3 State"
+      summary:
+        name: "Slot 3 Summary"
+      present:
+        name: "Slot 3 Battery"
+    - voltage:
+        name: "Slot 4 Voltage"
+      current:
+        name: "Slot 4 Current"
+      capacity:
+        name: "Slot 4 Capacity"
+      temperature:
+        name: "Slot 4 Temperature"
+      run_time:
+        name: "Slot 4 Run Time"
+      resistance:
+        name: "Slot 4 Resistance"
+      cycles:
+        name: "Slot 4 Cycles"
+      mode:
+        name: "Slot 4 Mode"
+      state:
+        name: "Slot 4 State"
+      summary:
+        name: "Slot 4 Summary"
+      present:
+        name: "Slot 4 Battery"
+
+# Settings for each slot. Changing these only stages them; pressing "Slot N Apply Settings" sends them to the
+# charger and starts that mode on the slot (the same as the "Send" button in the SkyRC app).
+#   Charge:    charge current                      Refresh:  charge + discharge current
+#   Break-In:  rated capacity                      Discharge: discharge current
+#   Cycle:     charge + discharge current + cycles
+# Limits are the charger's own: charge 0.2-2.5 A, discharge 0.1-1.0 A, capacity 500-3500 mAh, cycles 1-12.
+# "Slot N Stop" ends the slot's program (the app has no stop command; see docs/protocol.md).
+select:
+  - platform: template
+    id: slot1_set_mode
+    name: "Slot 1 Setting Mode"
+    icon: mdi:cog
+    optimistic: true
+    restore_value: true
+    initial_option: Charge
+    options: [Charge, Refresh, Break-In, Discharge, Cycle]
+  - platform: template
+    id: slot2_set_mode
+    name: "Slot 2 Setting Mode"
+    icon: mdi:cog
+    optimistic: true
+    restore_value: true
+    initial_option: Charge
+    options: [Charge, Refresh, Break-In, Discharge, Cycle]
+  - platform: template
+    id: slot3_set_mode
+    name: "Slot 3 Setting Mode"
+    icon: mdi:cog
+    optimistic: true
+    restore_value: true
+    initial_option: Charge
+    options: [Charge, Refresh, Break-In, Discharge, Cycle]
+  - platform: template
+    id: slot4_set_mode
+    name: "Slot 4 Setting Mode"
+    icon: mdi:cog
+    optimistic: true
+    restore_value: true
+    initial_option: Charge
+    options: [Charge, Refresh, Break-In, Discharge, Cycle]
+
+number:
+  - platform: template
+    id: slot1_set_charge
+    name: "Slot 1 Setting Charge Current"
+    icon: mdi:battery-arrow-up
+    optimistic: true
+    restore_value: true
+    initial_value: 0.5
+    min_value: 0.2
+    max_value: 2.5
+    step: 0.1
+    unit_of_measurement: A
+    mode: box
+  - platform: template
+    id: slot1_set_discharge
+    name: "Slot 1 Setting Discharge Current"
+    icon: mdi:battery-arrow-down
+    optimistic: true
+    restore_value: true
+    initial_value: 0.3
+    min_value: 0.1
+    max_value: 1.0
+    step: 0.1
+    unit_of_measurement: A
+    mode: box
+  - platform: template
+    id: slot1_set_capacity
+    name: "Slot 1 Setting Break-In Capacity"
+    icon: mdi:battery-heart-variant
+    optimistic: true
+    restore_value: true
+    initial_value: 2000
+    min_value: 500
+    max_value: 3500
+    step: 100
+    unit_of_measurement: mAh
+    mode: box
+  - platform: template
+    id: slot1_set_cycles
+    name: "Slot 1 Setting Cycles"
+    icon: mdi:counter
+    optimistic: true
+    restore_value: true
+    initial_value: 3
+    min_value: 1
+    max_value: 12
+    step: 1
+    mode: box
+  - platform: template
+    id: slot2_set_charge
+    name: "Slot 2 Setting Charge Current"
+    icon: mdi:battery-arrow-up
+    optimistic: true
+    restore_value: true
+    initial_value: 0.5
+    min_value: 0.2
+    max_value: 2.5
+    step: 0.1
+    unit_of_measurement: A
+    mode: box
+  - platform: template
+    id: slot2_set_discharge
+    name: "Slot 2 Setting Discharge Current"
+    icon: mdi:battery-arrow-down
+    optimistic: true
+    restore_value: true
+    initial_value: 0.3
+    min_value: 0.1
+    max_value: 1.0
+    step: 0.1
+    unit_of_measurement: A
+    mode: box
+  - platform: template
+    id: slot2_set_capacity
+    name: "Slot 2 Setting Break-In Capacity"
+    icon: mdi:battery-heart-variant
+    optimistic: true
+    restore_value: true
+    initial_value: 2000
+    min_value: 500
+    max_value: 3500
+    step: 100
+    unit_of_measurement: mAh
+    mode: box
+  - platform: template
+    id: slot2_set_cycles
+    name: "Slot 2 Setting Cycles"
+    icon: mdi:counter
+    optimistic: true
+    restore_value: true
+    initial_value: 3
+    min_value: 1
+    max_value: 12
+    step: 1
+    mode: box
+  - platform: template
+    id: slot3_set_charge
+    name: "Slot 3 Setting Charge Current"
+    icon: mdi:battery-arrow-up
+    optimistic: true
+    restore_value: true
+    initial_value: 0.5
+    min_value: 0.2
+    max_value: 2.5
+    step: 0.1
+    unit_of_measurement: A
+    mode: box
+  - platform: template
+    id: slot3_set_discharge
+    name: "Slot 3 Setting Discharge Current"
+    icon: mdi:battery-arrow-down
+    optimistic: true
+    restore_value: true
+    initial_value: 0.3
+    min_value: 0.1
+    max_value: 1.0
+    step: 0.1
+    unit_of_measurement: A
+    mode: box
+  - platform: template
+    id: slot3_set_capacity
+    name: "Slot 3 Setting Break-In Capacity"
+    icon: mdi:battery-heart-variant
+    optimistic: true
+    restore_value: true
+    initial_value: 2000
+    min_value: 500
+    max_value: 3500
+    step: 100
+    unit_of_measurement: mAh
+    mode: box
+  - platform: template
+    id: slot3_set_cycles
+    name: "Slot 3 Setting Cycles"
+    icon: mdi:counter
+    optimistic: true
+    restore_value: true
+    initial_value: 3
+    min_value: 1
+    max_value: 12
+    step: 1
+    mode: box
+  - platform: template
+    id: slot4_set_charge
+    name: "Slot 4 Setting Charge Current"
+    icon: mdi:battery-arrow-up
+    optimistic: true
+    restore_value: true
+    initial_value: 0.5
+    min_value: 0.2
+    max_value: 2.5
+    step: 0.1
+    unit_of_measurement: A
+    mode: box
+  - platform: template
+    id: slot4_set_discharge
+    name: "Slot 4 Setting Discharge Current"
+    icon: mdi:battery-arrow-down
+    optimistic: true
+    restore_value: true
+    initial_value: 0.3
+    min_value: 0.1
+    max_value: 1.0
+    step: 0.1
+    unit_of_measurement: A
+    mode: box
+  - platform: template
+    id: slot4_set_capacity
+    name: "Slot 4 Setting Break-In Capacity"
+    icon: mdi:battery-heart-variant
+    optimistic: true
+    restore_value: true
+    initial_value: 2000
+    min_value: 500
+    max_value: 3500
+    step: 100
+    unit_of_measurement: mAh
+    mode: box
+  - platform: template
+    id: slot4_set_cycles
+    name: "Slot 4 Setting Cycles"
+    icon: mdi:counter
+    optimistic: true
+    restore_value: true
+    initial_value: 3
+    min_value: 1
+    max_value: 12
+    step: 1
+    mode: box
+
+button:
+  - platform: template
+    name: "Slot 1 Apply Settings"
+    icon: mdi:play-circle
+    on_press:
+      - lambda: |-
+          id(charger).apply_slot(0, std::string(id(slot1_set_mode).current_option()),
+                                 id(slot1_set_charge).state, id(slot1_set_discharge).state,
+                                 id(slot1_set_capacity).state, id(slot1_set_cycles).state);
+  - platform: template
+    name: "Slot 1 Stop"
+    icon: mdi:stop-circle
+    on_press:
+      - lambda: id(charger).stop_slot(0);
+  - platform: template
+    name: "Slot 2 Apply Settings"
+    icon: mdi:play-circle
+    on_press:
+      - lambda: |-
+          id(charger).apply_slot(1, std::string(id(slot2_set_mode).current_option()),
+                                 id(slot2_set_charge).state, id(slot2_set_discharge).state,
+                                 id(slot2_set_capacity).state, id(slot2_set_cycles).state);
+  - platform: template
+    name: "Slot 2 Stop"
+    icon: mdi:stop-circle
+    on_press:
+      - lambda: id(charger).stop_slot(1);
+  - platform: template
+    name: "Slot 3 Apply Settings"
+    icon: mdi:play-circle
+    on_press:
+      - lambda: |-
+          id(charger).apply_slot(2, std::string(id(slot3_set_mode).current_option()),
+                                 id(slot3_set_charge).state, id(slot3_set_discharge).state,
+                                 id(slot3_set_capacity).state, id(slot3_set_cycles).state);
+  - platform: template
+    name: "Slot 3 Stop"
+    icon: mdi:stop-circle
+    on_press:
+      - lambda: id(charger).stop_slot(2);
+  - platform: template
+    name: "Slot 4 Apply Settings"
+    icon: mdi:play-circle
+    on_press:
+      - lambda: |-
+          id(charger).apply_slot(3, std::string(id(slot4_set_mode).current_option()),
+                                 id(slot4_set_charge).state, id(slot4_set_discharge).state,
+                                 id(slot4_set_capacity).state, id(slot4_set_cycles).state);
+  - platform: template
+    name: "Slot 4 Stop"
+    icon: mdi:stop-circle
+    on_press:
+      - lambda: id(charger).stop_slot(3);
