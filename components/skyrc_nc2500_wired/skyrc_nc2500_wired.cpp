@@ -347,7 +347,7 @@ void SkyrcNC2500Wired::send_set_slot_(uint8_t *p) {
 }
 
 bool SkyrcNC2500Wired::apply_slot(uint8_t slot, const std::string &mode, float charge_a, float discharge_a,
-                             float capacity_mah, float cycles) {
+                                  float capacity_mah, float cycles) {
   if (!this->check_slot_command_(slot, "applied"))
     return false;
   uint8_t mode_id;
