@@ -40,7 +40,6 @@ void SkyrcNC2500Wired::dump_config() {
   ESP_LOGCONFIG(TAG, "  Poll interval: %ums", (unsigned) this->poll_interval_ms_);
   ESP_LOGCONFIG(TAG, "  Log frames: %s", YESNO(this->log_frames_));
   LOG_BINARY_SENSOR("  ", "Connected", this->connected_);
-  this->check_uart_settings(38400);
 }
 
 void SkyrcNC2500Wired::send_message_(const std::vector<uint8_t> &data) {

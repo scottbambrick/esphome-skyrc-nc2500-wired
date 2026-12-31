@@ -11,7 +11,6 @@ from esphome.const import (
     CONF_ID,
     CONF_TEMPERATURE,
     CONF_VOLTAGE,
-    DEVICE_CLASS_BATTERY,
     DEVICE_CLASS_CONNECTIVITY,
     DEVICE_CLASS_CURRENT,
     DEVICE_CLASS_DURATION,
@@ -122,7 +121,7 @@ SLOT_SCHEMA = cv.Schema(
             icon="mdi:battery-charging-outline"
         ),
         cv.Optional(CONF_PRESENT): binary_sensor.binary_sensor_schema(
-            device_class=DEVICE_CLASS_BATTERY, icon="mdi:battery"
+            icon="mdi:battery"     # no device class: "battery" would read as "Low" here
         ),
     }
 )
